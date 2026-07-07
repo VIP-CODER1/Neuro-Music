@@ -1,6 +1,7 @@
 # Neuro Music
 
 Adaptive AI soundscapes for **Focus**, **Calm**, and **Sleep** — generated locally with Ollama and rendered in real time via Tone.js.
+![Uploading image.png…]()
 
 ## Prerequisites
 
