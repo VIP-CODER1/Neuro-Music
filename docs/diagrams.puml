@@ -1,0 +1,593 @@
+@startuml Figure_2_1_Session_Lifecycle
+title Figure 2.1 - Session Lifecycle and Data Flow
+
+actor User
+participant "React UI" as UI
+participant "IPC Bridge" as IPC
+participant "Main Process" as Main
+participant "Adaptation Engine" as Adapt
+participant "LLM Composer" as LLM
+participant "Fallback Composer" as Fallback
+participant "Tone.js Audio" as Audio
+participant "Session Store" as Store
+
+User -> UI: Select mode & parameters
+UI -> UI: Adjust intensity/duration
+User -> UI: Click "Start Session"
+UI -> IPC: startSession(config)
+IPC -> Main: startSession(config)
+Main -> Store: Create session state
+Main -> Adapt: Initialize with mode profile
+Main -> Main: Start phrase generation queue
+Main -> IPC: Return initial state
+IPC -> UI: Session state update
+UI -> Audio: start(parameters)
+Main -> LLM: composePhrase()
+alt Ollama Available
+    LLM -> LLM: Check availability
+    LLM -> LLM: Send prompt to Ollama
+    LLM -> LLM: Parse JSON response
+    LLM -> LLM: Validate schema
+else Ollama Unavailable
+    Main -> Fallback: createFallbackPhrase()
+end
+Main -> Main: Add phrase to queue
+Main -> IPC: phrase-ready({phrase, source})
+IPC -> Audio: enqueuePhrase(phrase)
+Audio -> Audio: Schedule phrase playback
+loop Every 5 seconds
+    Main -> Adapt: tick(input)
+    Adapt -> Adapt: Calculate target parameters
+    Adapt -> Main: Return target parameters
+    Main -> IPC: adaptation-update({target, reason})
+    IPC -> Audio: rampParameters(target)
+end
+User -> UI: Provide feedback (👍/👎/Skip)
+UI -> IPC: sendFeedback(type)
+IPC -> Main: sendFeedback(type)
+Main -> Adapt: handleFeedback(type)
+Adapt -> Adapt: Adjust parameters based on feedback
+User -> UI: Click "End Session"
+UI -> IPC: stopSession()
+IPC -> Main: stopSession()
+Main -> Audio: stop()
+Main -> Store: Update preferences from session
+Main -> IPC: session-ended({state, duration})
+IPC -> UI: Show summary modal
+
+@enduml
+
+@startuml Figure_3_1_High_Level_Architecture
+title Figure 3.1 - High-Level Architecture: Electron Main/Renderer Process Separation
+
+package "Electron Application" {
+    rectangle "Main Process (Node.js)" as Main {
+        rectangle "IPC Handlers" as IPC
+        rectangle "LLM Composer" as LLM
+        rectangle "Adaptation Engine" as Adapt
+        rectangle "Session Store" as Store
+        rectangle "Fallback Composer" as Fallback
+    }
+    
+    rectangle "Preload Script" as Preload {
+        note: Context Bridge\nExposes neuroMusic API
+    }
+    
+    rectangle "Renderer Process (Chromium)" as Renderer {
+        rectangle "React UI" as UI
+        rectangle "Tone.js Audio Engine" as Audio
+    }
+}
+
+package "External Services" {
+    rectangle "Ollama (Local LLM)" as Ollama {
+        note: llama3.2:3b model\nPort 11434
+    }
+}
+
+Main <--> Preload : IPC Communication
+Preload <--> Renderer : Context Bridge
+UI --> Audio : Direct API calls
+LLM --> Ollama : HTTP API
+Main --> Store : File I/O
+Main --> Fallback : Internal calls
+
+note right of Main
+  - Session orchestration
+  - Phrase generation
+  - Parameter adaptation
+  - Persistence
+end note
+
+note right of Renderer
+  - User interface
+  - Audio synthesis
+  - Real-time rendering
+end note
+
+@enduml
+
+@startuml Figure_3_2_Low_Level_Design
+title Figure 3.2 - Low-Level Design: Repository Structure and Module Boundaries
+
+package "neuro-music/" {
+    package "electron/" {
+        file "main.ts"
+        file "preload.ts"
+        package "services/" {
+            file "llmComposer.ts"
+            file "adaptationEngine.ts"
+            file "sessionStore.ts"
+            file "fallbackComposer.ts"
+        }
+    }
+    
+    package "src/" {
+        file "App.tsx"
+        file "main.tsx"
+        package "audio/" {
+            file "AudioEngine.ts"
+        }
+        package "components/" {
+            file "ModeSelector.tsx"
+            file "AdaptationIndicators.tsx"
+            file "SessionSummary.tsx"
+        }
+        package "hooks/" {
+            file "useNeuroMusic.ts"
+        }
+        package "styles/" {
+            file "app.css"
+        }
+    }
+    
+    package "shared/" {
+        file "types.ts"
+        file "modeProfiles.ts"
+        file "phraseSchema.ts"
+    }
+    
+    package "schema/" {
+        file "session_state.schema.json"
+    }
+    
+    file "package.json"
+    file "vite.config.ts"
+    file "tsconfig.json"
+    file "tsconfig.electron.json"
+}
+
+note right of electron
+  Main Process
+  - IPC handlers
+  - Service orchestration
+end note
+
+note right of src
+  Renderer Process
+  - React UI
+  - Audio engine
+end note
+
+note right of shared
+  Shared Types
+  - Used by both processes
+end note
+
+electron ..> shared : imports
+src ..> shared : imports
+electron --> schema : validation
+
+@enduml
+
+@startuml Figure_3_3_Component_Architecture
+title Figure 3.3 - Component Architecture Diagram
+
+rectangle "User" as User
+
+package "Neuro Music Application" {
+    rectangle "React UI Layer" as UI {
+        rectangle "ModeSelector" as ModeSel
+        rectangle "TransportControls" as Transport
+        rectangle "FeedbackButtons" as Feedback
+        rectangle "AdaptationIndicators" as AdaptInd
+        rectangle "SessionSummary" as Summary
+    }
+    
+    rectangle "Audio Layer" as Audio {
+        rectangle "Tone.js Engine" as Tone
+        rectangle "Synths" as Synths {
+            rectangle "Pad Synth"
+            rectangle "Melody Synth"
+            rectangle "Pulse Synth"
+            rectangle "Texture Synth"
+            rectangle "Drone Synth"
+        }
+        rectangle "Effects" as Effects {
+            rectangle "Reverb"
+            rectangle "Widener"
+            rectangle "Limiter"
+        }
+    }
+    
+    rectangle "Service Layer" as Services {
+        rectangle "LLM Composer" as LLMComp
+        rectangle "Adaptation Engine" as AdaptEng
+        rectangle "Session Store" as SessionStore
+        rectangle "Fallback Composer" as FallbackComp
+    }
+    
+    rectangle "Data Layer" as Data {
+        rectangle "Session Snapshots" as Snapshots
+        rectangle "User Preferences" as Prefs
+    }
+}
+
+package "External" {
+    rectangle "Ollama" as Ollama
+}
+
+User --> UI : Interacts
+UI --> Audio : Controls
+UI --> Services : IPC calls
+Services --> Data : Read/Write
+LLMComp --> Ollama : HTTP API
+Audio --> Tone : Scheduling
+Tone --> Synths : Control
+Tone --> Effects : Chain
+
+note right of UI
+  - Mode selection
+  - Parameter adjustment
+  - Feedback input
+  - Status display
+end note
+
+note right of Services
+  - Phrase generation
+  - Parameter adaptation
+  - Session persistence
+end note
+
+@enduml
+
+@startuml Figure_3_5_Data_Flow
+title Figure 3.5 - Data Flow Diagram (Session Start, Phrase Generation, Adaptation)
+
+|Session Start Flow|
+start
+:User clicks Start Session;
+:Renderer sends IPC startSession;
+:Main creates session state;
+:Main initializes adaptation engine;
+:Main starts phrase generation queue;
+:Main returns initial state;
+:Renderer starts Tone.js audio;
+:Renderer polls for phrases;
+stop
+
+|Phrase Generation Flow|
+start
+:Main checks queue depth;
+if (Queue low?) then (yes)
+    :Main calls LLM composer;
+    if (Ollama available?) then (yes)
+        :Send prompt to Ollama;
+        :Parse JSON response;
+        :Validate against schema;
+        :Return phrase plan;
+    else (no)
+        :Use fallback composer;
+        :Generate procedural phrase;
+        :Return phrase plan;
+    endif
+    :Add phrase to queue;
+    :Send to renderer via IPC;
+else (no)
+    :Wait for next tick;
+endif
+stop
+
+|Adaptation Flow|
+start
+:Main ticks every 5 seconds;
+:Adaptation engine calculates targets;
+:Consider elapsed time;
+:Consider user intensity;
+:Consider user feedback;
+:Apply mode-specific curves;
+:Apply ramp limits;
+:Update session state;
+:Send to renderer via IPC;
+:Tone.js ramps parameters;
+stop
+
+@enduml
+
+@startuml Figure_3_6_Sequence_Diagram
+title Figure 3.6 - Sequence Diagram: Complete Session Lifecycle
+
+actor User
+participant "React UI" as UI
+participant "IPC" as IPC
+participant "Main Process" as Main
+participant "Adaptation Engine" as Adapt
+participant "LLM Composer" as LLM
+participant "Tone.js" as Audio
+participant "Session Store" as Store
+
+User -> UI: Select mode (Focus/Calm/Sleep)
+UI -> UI: Adjust intensity & duration
+User -> UI: Click "Start Session"
+UI -> IPC: startSession({mode, intensity, durationMin})
+IPC -> Main: startSession(...)
+Main -> Store: Create session state
+Main -> Adapt: Initialize(mode, intensity)
+Main -> Main: Start phrase generation loop
+Main -> IPC: session-state(initialState)
+IPC -> UI: onSessionState(state)
+UI -> Audio: start(audioState.parameters)
+Audio -> Audio: Initialize synths & effects
+Audio -> Audio: Start transport
+
+loop Phrase Generation
+    Main -> LLM: composePhrase(mode, params, elapsed)
+    alt Ollama Available
+        LLM -> LLM: Fetch from Ollama
+        LLM -> Main: PhrasePlan (source: "llm")
+    else Ollama Unavailable
+        Main -> Main: createFallbackPhrase()
+        Main -> Main: PhrasePlan (source: "fallback")
+    end
+    Main -> IPC: phrase-ready({phrase, source})
+    IPC -> Audio: enqueuePhrase(phrase)
+    Audio -> Audio: Schedule phrase playback
+end
+
+loop Adaptation (every 5s)
+    Main -> Adapt: tick({elapsedMs, intensity, feedback})
+    Adapt -> Adapt: Calculate target parameters
+    Adapt -> Main: {target, trigger, reason}
+    Main -> IPC: adaptation-update({target, reason})
+    IPC -> Audio: rampParameters(target)
+    Audio -> Audio: Smooth parameter transition
+end
+
+User -> UI: Click 👍 (thumbs up)
+UI -> IPC: sendFeedback("thumbs_up")
+IPC -> Main: sendFeedback("thumbs_up")
+Main -> Adapt: handleFeedback("thumbs_up")
+Adapt -> Adapt: Increase brightness & density
+Main -> IPC: adaptation-update({reason: "Positive feedback"})
+IPC -> UI: Update adaptation reason
+
+User -> UI: Click "Pause"
+UI -> IPC: pauseSession()
+IPC -> Main: pauseSession()
+Main -> Audio: pause()
+Audio -> Audio: Stop transport
+
+User -> UI: Click "Resume"
+UI -> IPC: resumeSession()
+IPC -> Main: resumeSession()
+Main -> Audio: resume()
+Audio -> Audio: Resume transport
+
+User -> UI: Click "End Session"
+UI -> IPC: stopSession()
+IPC -> Main: stopSession()
+Main -> Audio: stop()
+Audio -> Audio: Cleanup & stop
+Main -> Store: Update preferences(session, duration)
+Main -> IPC: session-ended({state, durationMin})
+IPC -> UI: onSessionEnded(data)
+UI -> UI: Show summary modal
+
+@enduml
+
+@startuml Figure_6_1_Persistence_Architecture
+title Figure 6.1 - Persistence Architecture (File-Based JSON Storage)
+
+package "File System" {
+    folder "neuro-music/" {
+        folder "sessions/" {
+            file "session-001.json"
+            file "session-002.json"
+            file "session-003.json"
+            file "..."
+        }
+        file "user_preferences.json"
+    }
+}
+
+package "Application" {
+    rectangle "Session Store" as Store
+    rectangle "AJV Validator" as AJV
+    rectangle "Session State" as State
+}
+
+State --> Store: save(session)
+Store --> AJV: Validate against schema
+AJV --> Store: Valid/Invalid
+Store --> File System: Write JSON file
+File System --> Store: Read JSON file
+Store --> AJV: Validate on load
+AJV --> State: Valid session data
+
+note right of Store
+  - Session snapshots
+  - User preferences
+  - Schema validation
+  - Error handling
+end note
+
+note right of File System
+  - Individual session files
+  - Single preferences file
+  - JSON format
+  - Local storage only
+end note
+
+@enduml
+
+@startuml Figure_8_1_UI_Layout
+title Figure 8.1 - UI Layout Overview
+
+rectangle "Neuro Music Window" as Window {
+    rectangle "Header" as Header {
+        rectangle "Title: Neuro Music" as Title
+        rectangle "Status Pills" as Status {
+            rectangle "LLM Status"
+            rectangle "Mode Status"
+        }
+    }
+    
+    rectangle "Main Content" as Main {
+        rectangle "Left Panel" as Left {
+            rectangle "Mode Selector" as ModeSel {
+                rectangle "Focus Card"
+                rectangle "Calm Card"
+                rectangle "Sleep Card"
+            }
+            rectangle "Controls" as Controls {
+                rectangle "Intensity Slider"
+                rectangle "Duration Slider"
+            }
+            rectangle "Transport" as Transport {
+                rectangle "Start Session"
+                rectangle "Pause/Resume"
+                rectangle "End Session"
+            }
+        }
+        
+        rectangle "Right Panel" as Right {
+            rectangle "Feedback Buttons" as Feedback {
+                rectangle "👍 More like this"
+                rectangle "👎 Too much"
+                rectangle "Skip phrase"
+                rectangle "Restart flow"
+            }
+            rectangle "Live Adaptation" as Adapt {
+                rectangle "Adaptation Reason"
+                rectangle "Parameter Bars"
+                rectangle "Generation Mode"
+            }
+            rectangle "Session Progress" as Progress {
+                rectangle "Progress Bar"
+                rectangle "Phrase Info"
+            }
+        }
+    }
+    
+    rectangle "Footer" as Footer {
+        rectangle "Version Info"
+    }
+}
+
+Header --> Main
+Main --> Footer
+Left --> Right
+
+note right of ModeSel
+  - Focus: High energy
+  - Calm: Moderate energy
+  - Sleep: Low energy
+end note
+
+note right of Adapt
+  - Intensity
+  - Density
+  - Tempo
+  - Spatial Depth
+  - Brightness
+end note
+
+@enduml
+
+@startuml Figure_9_5_Web_Deployment
+title Figure 9.5 - Potential Web Deployment Architecture
+
+package "Web Infrastructure" {
+    rectangle "Load Balancer" as LB
+    rectangle "Web Server" as Web {
+        rectangle "React Frontend" as Frontend
+    }
+    rectangle "API Gateway" as Gateway
+    rectangle "LLM Service" as LLMService {
+        rectangle "Ollama Instances" as Ollama
+    }
+    rectangle "Session Service" as SessionSvc {
+        rectangle "Session Store" as DB
+    }
+}
+
+actor "User" as User
+
+User --> LB : HTTPS
+LB --> Web : HTTP
+Frontend --> Gateway : WebSocket/HTTP
+Gateway --> LLMService : gRPC/HTTP
+Gateway --> SessionSvc : HTTP
+LLMService --> Ollama : Internal
+SessionSvc --> DB : SQL/NoSQL
+
+note right of LLMService
+  - Scalable Ollama deployment
+  - Load balancing
+  - Model caching
+end note
+
+note right of SessionSvc
+  - Centralized session storage
+  - User authentication
+  - Cross-device sync
+end note
+
+@enduml
+
+@startuml Figure_11_1_Deployment_Architecture
+title Figure 11.1 - Deployment Architecture
+
+package "Development Environment" {
+    rectangle "Source Code" as Source {
+        rectangle "electron/"
+        rectangle "src/"
+        rectangle "shared/"
+    }
+    
+    rectangle "Build Process" as Build {
+        rectangle "TypeScript Compiler" as TSC
+        rectangle "Vite Bundler" as Vite
+        rectangle "Electron Builder" as ElectronBuild
+    }
+    
+    rectangle "Runtime" as Runtime {
+        rectangle "Electron Runtime" as Electron
+        rectangle "Node.js" as Node
+        rectangle "Chromium" as Chromium
+    }
+    
+    rectangle "Dependencies" as Deps {
+        rectangle "Ollama (Local)" as Ollama
+        rectangle "Node Modules" as NPM
+    }
+}
+
+Source --> Build : Source files
+Build --> Runtime : Compiled assets
+Runtime --> Deps : External services
+Ollama --> Runtime : LLM API
+
+note right of Build
+  - tsc: Main process
+  - vite: Renderer process
+  - electron-builder: Packaging
+end note
+
+note right of Runtime
+  - Main: Node.js process
+  - Renderer: Chromium process
+  - IPC: Process communication
+end note
+
+@enduml
