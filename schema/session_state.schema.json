@@ -1,0 +1,200 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://neuro-music.local/schema/session_state.schema.json",
+  "title": "Neuro Music Session State",
+  "version": "1.0.0",
+  "type": "object",
+  "required": [
+    "session_id",
+    "timestamp_ms",
+    "mode",
+    "audio_state",
+    "user_signals",
+    "adaptation_state",
+    "status"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "Unique session identifier (UUID v4)"
+    },
+    "timestamp_ms": {
+      "type": "number",
+      "description": "Unix epoch milliseconds of this snapshot"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["focus", "calm", "sleep"],
+      "description": "Active mental-state goal"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["idle", "playing", "paused", "completed", "error"],
+      "description": "Current playback/session status"
+    },
+    "audio_state": {
+      "type": "object",
+      "required": [
+        "playback_status",
+        "session_duration_ms",
+        "parameters",
+        "active_layers",
+        "current_phrase"
+      ],
+      "properties": {
+        "playback_status": {
+          "type": "string",
+          "enum": ["stopped", "playing", "paused", "transitioning"]
+        },
+        "session_duration_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Elapsed session time in milliseconds"
+        },
+        "parameters": {
+          "type": "object",
+          "required": [
+            "intensity",
+            "density",
+            "tempo_bpm",
+            "spatial_depth",
+            "harmonic_brightness"
+          ],
+          "properties": {
+            "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "density": { "type": "number", "minimum": 0, "maximum": 1 },
+            "tempo_bpm": { "type": "number", "minimum": 40, "maximum": 140 },
+            "spatial_depth": { "type": "number", "minimum": 0, "maximum": 1 },
+            "harmonic_brightness": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "active_layers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["pad", "pulse", "texture", "drone", "melody"]
+          }
+        },
+        "current_phrase": {
+          "type": "object",
+          "required": ["phrase_id", "source", "bars", "chords"],
+          "properties": {
+            "phrase_id": { "type": "string" },
+            "source": {
+              "type": "string",
+              "enum": ["llm", "fallback", "cached"]
+            },
+            "bars": { "type": "number", "minimum": 1 },
+            "chords": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "motif_hash": { "type": "string" },
+            "generated_at_ms": { "type": "number" }
+          }
+        },
+        "phrase_queue_depth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "transport_position_sec": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "user_signals": {
+      "type": "object",
+      "required": ["intensity_slider", "feedback_events"],
+      "properties": {
+        "intensity_slider": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "target_duration_min": {
+          "type": "number",
+          "minimum": 1
+        },
+        "focus_timer_progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wind_down_timer_progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "feedback_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["timestamp_ms", "type"],
+            "properties": {
+              "timestamp_ms": { "type": "number" },
+              "type": {
+                "type": "string",
+                "enum": ["thumbs_up", "thumbs_down", "skip", "restart"]
+              }
+            }
+          }
+        },
+        "skip_count": { "type": "number", "minimum": 0 },
+        "restart_count": { "type": "number", "minimum": 0 }
+      }
+    },
+    "adaptation_state": {
+      "type": "object",
+      "required": [
+        "last_trigger",
+        "last_reason",
+        "target_parameters",
+        "update_interval_ms"
+      ],
+      "properties": {
+        "last_trigger": {
+          "type": "string",
+          "enum": [
+            "session_start",
+            "elapsed_time",
+            "intensity_change",
+            "feedback",
+            "timer_progress",
+            "skip",
+            "restart",
+            "scheduled_tick"
+          ]
+        },
+        "last_reason": {
+          "type": "string",
+          "description": "Human-readable explanation of the last adaptation"
+        },
+        "target_parameters": {
+          "type": "object",
+          "properties": {
+            "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "density": { "type": "number", "minimum": 0, "maximum": 1 },
+            "tempo_bpm": { "type": "number", "minimum": 40, "maximum": 140 },
+            "spatial_depth": { "type": "number", "minimum": 0, "maximum": 1 },
+            "harmonic_brightness": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "update_interval_ms": {
+          "type": "number",
+          "default": 5000
+        },
+        "contradiction_frozen_until_ms": {
+          "type": "number"
+        },
+        "llm_available": {
+          "type": "boolean"
+        },
+        "generation_mode": {
+          "type": "string",
+          "enum": ["llm", "fallback"]
+        }
+      }
+    }
+  }
+}

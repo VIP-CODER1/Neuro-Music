@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-electron/
+*.log
+.DS_Store
+Thumbs.db
+# User data and preferences
+data/
+*.db
+*.sqlite
+# Session snapshots
+sessions/
+# Environment variables
+.env
+.env.local
